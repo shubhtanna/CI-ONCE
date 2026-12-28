@@ -24,7 +24,8 @@ main() {
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   for f in ci-once.mjs lib.mjs disk.mjs; do
-    curl -fsSL "$base/cli/$f" -o "$tmp/$f" || fail "could not download $base/cli/$f"
+    # GitHub's file server sometimes answers 503; curl waits and tries again.
+    curl -fsSL --retry 4 "$base/cli/$f" -o "$tmp/$f" || fail "could not download $base/cli/$f"
   done
 
   mkdir -p "$home/cli" "$bin"
