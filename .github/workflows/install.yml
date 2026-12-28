@@ -1,0 +1,72 @@
+# Runs the one-line installers the way a user does, then installs CI ONCE into a small Jest repo.
+name: install
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  # The commit under test, not whatever main holds right now.
+  CI_ONCE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, shell: zsh }
+          - { os: ubuntu-latest, shell: bash }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install with one line
+        run: curl -fsSL "$CI_ONCE_BASE_URL/install.sh" | SHELL=/bin/${{ matrix.shell }} sh
+      - name: Installing again adds no second PATH line
+        run: |
+          curl -fsSL "$CI_ONCE_BASE_URL/install.sh" | SHELL=/bin/${{ matrix.shell }} sh
+          test "$(cat ~/.zshrc ~/.bashrc 2>/dev/null | grep -c '# ci-once')" = 1
+      - name: Use it from a new terminal
+        run: |
+          mkdir -p demo/.github/workflows && cd demo && git init -q
+          echo '{"scripts":{"test":"jest"},"devDependencies":{"jest":"30"}}' > package.json
+          printf 'on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm test\n' > .github/workflows/ci.yml
+          ${{ matrix.shell }} -ic 'ci-once init'
+          cat .github/workflows/ci.yml
+          grep -Eq 'uses: shubhtanna/CI-ONCE@(v1|[0-9a-f]{40})$' .github/workflows/ci.yml
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        # powershell is the 5.1 that ships with Windows; pwsh is PowerShell 7.
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install with one line, then use it in the same window
+        run: |
+          irm "$env:CI_ONCE_BASE_URL/install.ps1" | iex
+          irm "$env:CI_ONCE_BASE_URL/install.ps1" | iex
+          $user = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          if (@($user | Where-Object { $_ -like '*\.ci-once\bin' }).Count -ne 1) { throw 'user PATH must hold ci-once exactly once' }
+          New-Item -ItemType Directory -Force demo\.github\workflows | Out-Null
+          Set-Location demo
+          git init -q
+          Set-Content -Encoding ASCII package.json '{"scripts":{"test":"jest"},"devDependencies":{"jest":"30"}}'
+          # Set-Content ends lines with CRLF, like a default Windows checkout.
+          Set-Content -Encoding ASCII .github\workflows\ci.yml 'on: push', 'jobs:', '  t:', '    runs-on: ubuntu-latest', '    steps:', '      - run: npm test'
+          ci-once init
+          if ($LASTEXITCODE -ne 0) { throw 'ci-once init failed' }
+          Get-Content .github\workflows\ci.yml
+          if (-not (Select-String -Quiet -Pattern 'uses: shubhtanna/CI-ONCE@(v1|[0-9a-f]{40})$' .github\workflows\ci.yml)) { throw 'workflow was not changed' }
+      - name: Use it from a new cmd window
+        shell: cmd
+        run: |
+          call "%USERPROFILE%\.ci-once\bin\ci-once.cmd" help

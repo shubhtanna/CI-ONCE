@@ -93,3 +93,17 @@ The owner's add-ons are saved verbatim in `docs/PLAN-ADDONS.md`, with a map from
 **How it edits:** line by line, not by parsing and re-serialising YAML (no YAML library is on the allowed list, and re-serialising would drop the user's comments and formatting). It only replaces a step whose whole `run:` is one known Jest test command (`npm test`, `yarn test`, `pnpm test`, `npx jest` and variants, plus arguments); multi-command blocks are reported, never edited. It never commits to the default branch: changes go to `ci-once/install` and a pull request.
 
 **Distribution:** a `gh` extension must live in a repo named `gh-<name>` with the executable at its root. Until that repo exists (a repo-creation gate), install locally with `cd gh-ci-once && gh extension install .`.
+
+## D11. Install scripts instead of the gh extension (2026-12-28, replaces D10's distribution)
+
+**Decision:** `install.sh` (macOS, Linux) and `install.ps1` (Windows) download the installer in `cli/` to `~/.ci-once` and add a `ci-once` command to the user's PATH. How it edits workflows (D10) is unchanged.
+
+**Why:**
+
+- The gh extension needs a second repo that was never created, and makes the GitHub CLI mandatory. `ci-once init` now needs only Node and git; only `--pr` and `--all` need `gh`.
+- npm is not an option under this name: `ci-once` on npm is an unrelated package by another author, so never document `npx ci-once`.
+- `npm install -g` from GitHub would download the whole repo and its dependencies, and needs sudo with a system Node.
+
+**Repo rename:** the repo is now `shubhtanna/CI-ONCE`. GitHub does not redirect `uses:` for a renamed Action repo (https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository, read 2026-12-28), so every reference must use the new name.
+
+**Before v1:** `ci-once init` checks for the `v1` tag and, while there is none, pins the current commit of `main`.

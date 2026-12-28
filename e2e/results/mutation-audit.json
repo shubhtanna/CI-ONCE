@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-19T11:18:49.923Z",
+  "ranAt": "2026-12-19T11:57:58.207Z",
   "node": "26.8.1",
   "selector": "packages/runner runOnce (shadow mode) + LocalFolderStore",
   "testFiles": 60,
