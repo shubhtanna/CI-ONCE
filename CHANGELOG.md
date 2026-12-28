@@ -4,7 +4,8 @@
 
 First public release.
 
-- One-line install: `uses: shubhtanna/FixMyCI@v1`. No inputs needed; it detects Jest, your package manager and your test command.
+- One-line install of the `ci-once` command on macOS, Linux and Windows; `ci-once init` then adds CI ONCE to a repository.
+- One line in your workflow: `uses: shubhtanna/CI-ONCE@v1`. No inputs needed; it detects Jest, your package manager and your test command.
 - Starts in `shadow` mode: runs your full suite and reports what it would have reused and whether that would ever have been wrong (escapes). Switch to `mode: enforce` when the receipt shows 0 escapes.
 - Per-test-file reuse: a file is reused only when it passed in the baseline and every recorded input (modules loaded, files read, directory listings, snapshots, env keys, runtime) is byte-for-byte unchanged.
 - Trust boundary: baselines are written only on a push to the default branch with every test green. Pull requests, merge queues and schedules only read.

@@ -2,10 +2,24 @@
 
 **Run only the Jest test files your change can affect. Reuse the rest, with proof.**
 
-One line in your GitHub Actions workflow. No account, no API key, no config file.
+No account, no API key, no config file. Install it with one line:
 
-```yaml
-- uses: shubhtanna/FixMyCI@v1
+**macOS and Linux**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/shubhtanna/CI-ONCE/main/install.sh | sh
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://raw.githubusercontent.com/shubhtanna/CI-ONCE/main/install.ps1 | iex
+```
+
+Then, in any repository that uses Jest and GitHub Actions:
+
+```bash
+ci-once init
 ```
 
 > **Status:** pre-release. Every number on this page comes from a run logged in [`PROGRESS.md`](PROGRESS.md). Estimates are labelled as estimates.
@@ -46,15 +60,33 @@ More: [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md).
 
 ## Get started
 
-### 1. Install (one line)
+### 1. Install
+
+Run the line for your system from the top of this page. You need [Node.js](https://nodejs.org) 20 or newer and git. You install once per computer; run the same line again to update.
+
+On macOS and Linux, open a new terminal afterwards. Then, in each repository you want to speed up:
+
+| Command              | What it does                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `ci-once init`       | Replaces the Jest step in this repository's workflows. You review and commit the change.          |
+| `ci-once init --pr`  | Does the same and opens a pull request.                                                           |
+| `ci-once init --all` | Opens a pull request in every JavaScript or TypeScript repository you can push to that uses Jest. |
+
+Add `--dry-run` to see the change without writing anything. `--pr` and `--all` need the [GitHub CLI](https://cli.github.com), signed in. Once the change is merged, CI ONCE runs on every push and pull request; there is nothing more to run.
+
+This is the change it makes:
 
 ```yaml
 # before
 - run: npm test
 
 # after
-- uses: shubhtanna/FixMyCI@v1
+- uses: shubhtanna/CI-ONCE@v1
 ```
+
+Until `v1` is released, `ci-once init` writes the exact commit of `main` in place of `v1`, so your workflow never points at something that does not exist.
+
+To uninstall the command, delete the `.ci-once` folder in your home directory and its entry in your PATH.
 
 CI ONCE detects Jest, your package manager (npm, yarn or pnpm) and your test command. Common scripts work as they are:
 
@@ -72,7 +104,7 @@ The default mode, `shadow`, **changes nothing about your CI result**. It still r
 ### 3. Turn it on (one line)
 
 ```yaml
-- uses: shubhtanna/FixMyCI@v1
+- uses: shubhtanna/CI-ONCE@v1
   with:
     mode: enforce
 ```
@@ -108,7 +140,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - uses: shubhtanna/FixMyCI@v1
+      - uses: shubhtanna/CI-ONCE@v1
         with:
           mode: ${{ github.event_name == 'schedule' && 'audit' || 'shadow' }}
 ```
@@ -233,7 +265,7 @@ CI ONCE's angle: one line, no account, per-test-file reuse with a proof receipt,
 - A hosted store for reuse across branches and pull requests.
 - Vitest, then Playwright and pytest.
 - A whole-workflow waste audit, in dollars.
-- `npx ci-once` for local runs.
+- Running the test selection on your own machine.
 
 ## Contributing
 

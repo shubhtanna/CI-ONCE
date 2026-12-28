@@ -1,6 +1,6 @@
 # Mutation audit
 
-Ran 2026-12-19T11:18:49.923Z on Node 26.8.1. Orange: 60 test files.
+Ran 2026-12-19T11:57:58.207Z on Node 26.8.1. Orange: 60 test files.
 Selection: packages/runner runOnce (shadow mode) + LocalFolderStore.
 
 | Measure                                                | Result                              |

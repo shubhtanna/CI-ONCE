@@ -1,9 +1,11 @@
-// Pure logic for `gh ci-once`: decide what to change in a repo's workflows, without touching
-// disk. Plain ESM JavaScript (no build step) so the extension installs straight from a repo
-// with `gh extension install`. Workflows are edited line by line, not re-serialised, so the
+// Pure logic for `ci-once`: decide what to change in a repo's workflows, without touching
+// disk. Plain ESM JavaScript (no build step, no dependencies) so install.sh and install.ps1
+// can download it and run it as it is. Workflows are edited line by line, not re-serialised, so the
 // user's comments, ordering and formatting survive (see docs/DECISIONS.md D10).
 
-export const DEFAULT_ACTION = "shubhtanna/FixMyCI@v1";
+// GitHub does not redirect `uses:` after a repo rename, so this must be the current name.
+export const ACTION_REPO = "shubhtanna/CI-ONCE";
+export const DEFAULT_ACTION = `${ACTION_REPO}@v1`;
 export const BRANCH = "ci-once/install";
 
 // Test commands CI ONCE can take over. Anything else is left alone (never guess).
@@ -46,6 +48,17 @@ export function usesJest(pkgText) {
 /** Already installed: any step uses this Action (any owner or ref). */
 export function hasCiOnce(text) {
   return /uses:\s*['"]?[\w.-]+\/(?:FixMyCI|ci-once)(?:@|\s|$)/im.test(text);
+}
+
+/**
+ * The Action reference to install, from `git ls-remote` output for main and v1.
+ * Before v1 is released, pin main's exact commit so installed workflows still resolve.
+ */
+export function chooseAction(lsRemote) {
+  const refs = new Map((lsRemote ?? "").split(/\r?\n/).map((l) => l.split("\t").reverse()));
+  if (refs.has("refs/tags/v1")) return DEFAULT_ACTION;
+  const main = refs.get("refs/heads/main");
+  return main ? `${ACTION_REPO}@${main}` : null;
 }
 
 function parseStep(lines, runIdx) {
@@ -123,7 +136,8 @@ function jobHasMatrix(lines, idx) {
  */
 export function rewriteWorkflow(text, opts = {}) {
   const action = opts.action ?? DEFAULT_ACTION;
-  const lines = text.split("\n");
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
   const steps = [];
   const skipped = [];
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -164,7 +178,7 @@ export function rewriteWorkflow(text, opts = {}) {
     steps.unshift({ command: cmd, workingDirectory: wd });
     i = step.start;
   }
-  return { text: lines.join("\n"), steps, skipped };
+  return { text: lines.join(eol), steps, skipped };
 }
 
 /** Package manager from lockfiles present at the project root. */

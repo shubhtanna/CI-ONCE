@@ -1,5 +1,10 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readRepo } from "./disk.mjs";
 import {
+  chooseAction,
   hasCiOnce,
   newWorkflow,
   packageManager,
@@ -75,6 +80,14 @@ describe("rewriteWorkflow", () => {
     expect(r.steps).toEqual([]);
   });
 
+  it("handles Windows line endings and keeps them", () => {
+    const crlf = (t) => t.replace(/\n/g, "\r\n");
+    const step = "      - name: Unit\n        run: npm test";
+    const r = rewriteWorkflow(crlf(wf(step)), { action: A });
+    expect(r.steps).toHaveLength(1);
+    expect(r.text).toBe(crlf(wf(`      - name: Unit\n        uses: ${A}`)));
+  });
+
   it("passes the matrix in matrix jobs", () => {
     const extra = "    strategy:\n      matrix:\n        node: [20, 22]\n";
     const r = rewriteWorkflow(wf("      - run: pnpm test", extra), { action: A });
@@ -131,6 +144,37 @@ describe("planRepo", () => {
   });
 });
 
+describe("readRepo", () => {
+  it("reads files when git reports the root with forward slashes, and nothing outside it", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "ci-once-test-"));
+    try {
+      mkdirSync(path.join(root, "app"));
+      writeFileSync(path.join(root, "app", "package.json"), "{}");
+      // On Windows `git rev-parse --show-toplevel` prints C:/dir, not C:\dir.
+      const repo = readRepo(`${root.replaceAll("\\", "/")}/`);
+      expect(repo.read("./app/package.json")).toBe("{}");
+      expect(repo.read("../outside/package.json")).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("chooseAction", () => {
+  const sha = "a".repeat(40);
+  it("uses v1 once it is released", () => {
+    expect(chooseAction(`${sha}\trefs/heads/main\n${sha}\trefs/tags/v1`)).toBe(
+      "shubhtanna/CI-ONCE@v1",
+    );
+  });
+  it("pins the exact commit of main before the release", () => {
+    expect(chooseAction(`${sha}\trefs/heads/main`)).toBe(`shubhtanna/CI-ONCE@${sha}`);
+  });
+  it("returns null when GitHub could not be asked", () => {
+    expect(chooseAction(null)).toBeNull();
+  });
+});
+
 describe("helpers", () => {
   it("detects Jest", () => {
     expect(usesJest('{"scripts":{"test":"jest --ci"}}')).toBe(true);
@@ -139,6 +183,7 @@ describe("helpers", () => {
   });
   it("detects an existing install", () => {
     expect(hasCiOnce("      - uses: shubhtanna/FixMyCI@v1")).toBe(true);
+    expect(hasCiOnce("      - uses: shubhtanna/CI-ONCE@v1")).toBe(true);
     expect(hasCiOnce("      - uses: actions/checkout@v4")).toBe(false);
   });
   it("picks the package manager and builds a valid-looking workflow", () => {
