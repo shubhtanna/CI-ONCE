@@ -16,7 +16,7 @@ curl -fsSL https://raw.githubusercontent.com/shubhtanna/CI-ONCE/main/install.sh 
 irm https://raw.githubusercontent.com/shubhtanna/CI-ONCE/main/install.ps1 | iex
 ```
 
-Then, in any repository that uses Jest and GitHub Actions:
+If GitHub answers with a 503 error, run the line again. Then, in any repository that uses Jest and GitHub Actions:
 
 ```bash
 ci-once init

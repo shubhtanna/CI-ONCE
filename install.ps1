@@ -24,7 +24,16 @@ function Install-CiOnce {
   New-Item -ItemType Directory -Force -Path $tmp | Out-Null
   try {
     foreach ($f in 'ci-once.mjs', 'lib.mjs', 'disk.mjs') {
-      Invoke-WebRequest -UseBasicParsing -Uri "$base/cli/$f" -OutFile (Join-Path $tmp $f)
+      # GitHub's file server sometimes answers 503. Windows PowerShell 5.1 has no retry option.
+      for ($try = 1; ; $try++) {
+        try {
+          Invoke-WebRequest -UseBasicParsing -Uri "$base/cli/$f" -OutFile (Join-Path $tmp $f)
+          break
+        } catch {
+          if ($try -ge 5) { throw }
+          Start-Sleep -Seconds ([Math]::Pow(2, $try - 1))
+        }
+      }
     }
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'cli'), $bin | Out-Null
     Copy-Item -Force -Path (Join-Path $tmp '*.mjs') -Destination (Join-Path $root 'cli')

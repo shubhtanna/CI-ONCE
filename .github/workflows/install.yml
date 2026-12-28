@@ -23,10 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Install with one line
-        run: curl -fsSL "$CI_ONCE_BASE_URL/install.sh" | SHELL=/bin/${{ matrix.shell }} sh
+        run: curl -fsSL --retry 4 "$CI_ONCE_BASE_URL/install.sh" | SHELL=/bin/${{ matrix.shell }} sh
       - name: Installing again adds no second PATH line
         run: |
-          curl -fsSL "$CI_ONCE_BASE_URL/install.sh" | SHELL=/bin/${{ matrix.shell }} sh
+          curl -fsSL --retry 4 "$CI_ONCE_BASE_URL/install.sh" | SHELL=/bin/${{ matrix.shell }} sh
           test "$(cat ~/.zshrc ~/.bashrc 2>/dev/null | grep -c '# ci-once')" = 1
       - name: Use it from a new terminal
         run: |
@@ -52,8 +52,13 @@ jobs:
         with: { node-version: 22 }
       - name: Install with one line, then use it in the same window
         run: |
-          irm "$env:CI_ONCE_BASE_URL/install.ps1" | iex
-          irm "$env:CI_ONCE_BASE_URL/install.ps1" | iex
+          # Only the download is retried (GitHub sometimes answers 503), never the install itself.
+          for ($try = 1; ; $try++) {
+            try { $script = irm "$env:CI_ONCE_BASE_URL/install.ps1"; break }
+            catch { if ($try -ge 6) { throw }; Write-Host "download attempt $try failed"; Start-Sleep -Seconds ($try * 3) }
+          }
+          $script | iex
+          $script | iex
           $user = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
           if (@($user | Where-Object { $_ -like '*\.ci-once\bin' }).Count -ne 1) { throw 'user PATH must hold ci-once exactly once' }
           New-Item -ItemType Directory -Force demo\.github\workflows | Out-Null
